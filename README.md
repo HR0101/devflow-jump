@@ -1,16 +1,62 @@
 # devflow-jump
 
-worktree 間の移動（`j`）と，AI CLI のセッション復帰（`rs`）を 1〜2 打鍵で行う，macOS 用のコマンドです．Swift 6 だけで書かれており，外部ライブラリは使いません．設計の詳細は [DESIGN.md](DESIGN.md) にあります．
+プロジェクト間の移動（`j`）と，AI CLI のセッション復帰（`rs`）を 1〜2 打鍵で行う，macOS 用のコマンドです．「どのディレクトリで，どの AI と作業していたか」を思い出さなくても，最近の作業から順に選べます．Swift 6 だけで書かれており，外部ライブラリは使いません．
+
+> A tiny macOS CLI that jumps between projects and git worktrees (`j`) and resumes Claude Code / Codex CLI / Antigravity CLI sessions (`rs`). Written in Swift 6 with no dependencies. The UI and documentation are in Japanese.
+
+```text
+% rs
+rs>
+> 1 claude      ~/Projects/web-shop  0分前
+  2 claude      ~/Projects/web-admin  0分前
+  3 claude      ~/Projects/notes  0分前
+  3 件中 1〜3 件目を表示
+```
+
+## 必要な環境
+
+- macOS 14 以上
+- zsh（`j` と `rs` は zsh の関数です．bash と fish には対応していません）
+- Swift 6 以上（Xcode 16 以降，または同じ世代の Command Line Tools）．ビルドを確認したのは Swift 6.3.3 と 6.4.4 です
+- `rs` を使う場合は，`claude`（Claude Code），`codex`（Codex CLI），`agy`（Antigravity CLI）のいずれか
+
+`j` だけなら，AI CLI が無くても使えます．
 
 ## 導入
 
 ```sh
+git clone https://github.com/HR0101/devflow-jump.git
+cd devflow-jump
 ./install.sh
 ```
 
-`~/.local/bin/devflow-jump` と `~/.local/share/devflow/devflow-jump.zsh` を配置します．最後に表示される `source` の行を `.zshrc` へ追加してください．
+`install.sh` はその場でビルドし，次の2つを配置します．`~/.zshrc` は書き換えません．
 
-`rs` は macOS 標準の `/usr/bin/rs`（表の整形コマンド）と同じ名前です．標準のほうを使うときは `command rs` と入力してください．
+- `~/.local/bin/devflow-jump`
+- `~/.local/share/devflow/devflow-jump.zsh`
+
+最後に，`~/.zshrc` へ追加する行が表示されます．追加してから新しいターミナルを開くと，`j` と `rs` を使えます．`~/.local/bin` に `PATH` が通っていない場合は，次のように `export` の行も表示されます．
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+source "$HOME/.local/share/devflow/devflow-jump.zsh"
+```
+
+プロジェクトの置き場所は `~/Projects` を既定としています．別の場所に置いている場合は，`~/.zshrc` に次の行も追加してください（複数は `:` で区切ります）．
+
+```sh
+export DEVFLOW_ROOTS="$HOME/src:$HOME/work"
+```
+
+`rs` は macOS 標準の `/usr/bin/rs`（表の整形コマンド）と同じ名前です．標準のほうを使うときは `command rs` と入力してください．autojump のように `j` を定義するツールを使っている場合は，`~/.zshrc` で後から読み込んだほうが有効になります．
+
+### 更新と削除
+
+更新するときは，`git pull` の後にもう一度 `./install.sh` を実行します．削除するときは，`~/.zshrc` から追加した行を消し，次を実行します．
+
+```sh
+rm ~/.local/bin/devflow-jump ~/.local/share/devflow/devflow-jump.zsh
+```
 
 ## 使い方
 
@@ -50,11 +96,17 @@ worktree 間の移動（`j`）と，AI CLI のセッション復帰（`rs`）を
 
 ## 制約
 
-- 未コミット差分の有無は `wt-gc` が作る `worktrees.json` から読みます．無い場合，差分のある worktree を優先する並べ替えは働きません．
-- 既存タブへの移動には `pane-ctl` が必要です．無い場合は，現在のタブでそのディレクトリへ移動します．
+- 各 CLI が内部で使う記録を読んでいるため，CLI の更新で形式が変わると，セッションが一覧に出なくなることがあります．
 - `agy` の会話は SQLite に保存されるため，大きさの確認と末尾修復の対象外です．
 - `rs` を通さずに起動した `agy` は，`devflow/sessions` に記録が無い限り検知できません．
 - `claude -p` や `codex exec` などの自動実行と，サブエージェントのセッションは候補に出しません．
+
+## 任意の連携
+
+次の2つは，あれば使う外部の仕組みです．どちらも一般には配布していませんが，無くても `j` と `rs` は動きます．
+
+- `~/.local/state/devflow/worktrees.json`：worktree の一覧と，未コミット差分の有無です．無い場合，差分のある worktree を優先する並べ替えは働きません．
+- `pane-ctl`：稼働中のセッションがある既存タブへ移動するコマンドです．無い場合は，現在のタブでそのディレクトリへ移動します．この連携はまだ実際に試していません．
 
 ## 環境変数
 
@@ -75,3 +127,9 @@ swift test
 ```
 
 テストは一時ディレクトリだけを使い，実際のセッション記録には触れません．`DEVFLOW_TEST_CRASH=1` を付けると，異常終了したときの端末の復元も試します．この場合だけ，macOS が `~/Library/Logs/DiagnosticReports` にクラッシュレポートを残します．
+
+設計の詳細は [DESIGN.md](DESIGN.md) にあります．これは最初の実装前に書いたもので，その後に加えた機能はこの README にだけ書いています．
+
+## ライセンス
+
+[MIT License](LICENSE)
